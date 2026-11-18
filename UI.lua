@@ -756,15 +756,10 @@ local function CreateMainUI()
     f.cbTrinket2  = CreateTargetCheck(L["UI_USE_TRINKET_2"], 175, -114, "useTrinket2")
     f.cbRacial    = CreateTargetCheck(L["UI_USE_RACIAL"], 345, -114, "useRacial")
 
-    -- Pre-Cast Extra Commands Input (Potions, additional spells, /click, etc.)
-    local preCastLabel = editor:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    preCastLabel:SetPoint("TOPLEFT", editor, "TOPLEFT", 15, -138)
-    preCastLabel:SetText(L["UI_PRECAST_CUSTOM"])
-    f.preCastHeader = preCastLabel
-
+    -- Pre-Cast Extra Commands Input (Potions, /stopcasting, /use 13, etc.)
     local preCastEdit = CreateFrame("EditBox", nil, editor, "BackdropTemplate")
     preCastEdit:SetPoint("TOPLEFT", editor, "TOPLEFT", 18, -154)
-    preCastEdit:SetPoint("RIGHT", editor, "RIGHT", -25, 0)
+    preCastEdit:SetPoint("TOPRIGHT", editor, "TOP", -10, -154)
     preCastEdit:SetHeight(22)
     preCastEdit:SetAutoFocus(false)
     preCastEdit:SetFontObject("GameFontHighlightSmall")
@@ -776,7 +771,48 @@ local function CreateMainUI()
             RF:UpdatePreview()
         end
     end)
+    preCastEdit:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(L["UI_PRECAST_CUSTOM"], 1, 0.82, 0)
+        if L["UI_PRECAST_CUSTOM_DESC"] then GameTooltip:AddLine(L["UI_PRECAST_CUSTOM_DESC"], 0.8, 0.8, 0.8, true) end
+        GameTooltip:Show()
+    end)
+    preCastEdit:SetScript("OnLeave", function() GameTooltip:Hide() end)
     f.preCastEdit = preCastEdit
+
+    local preCastLabel = editor:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    preCastLabel:SetPoint("BOTTOMLEFT", preCastEdit, "TOPLEFT", 0, 3)
+    preCastLabel:SetText(L["UI_PRECAST_CUSTOM"])
+    f.preCastHeader = preCastLabel
+
+    -- Post-Cast Extra Commands Input (Pet abilities like /cast Klaue, /cast Beißen, etc.)
+    local postCastEdit = CreateFrame("EditBox", nil, editor, "BackdropTemplate")
+    postCastEdit:SetPoint("TOPLEFT", editor, "TOP", 10, -154)
+    postCastEdit:SetPoint("TOPRIGHT", editor, "TOPRIGHT", -25, -154)
+    postCastEdit:SetHeight(22)
+    postCastEdit:SetAutoFocus(false)
+    postCastEdit:SetFontObject("GameFontHighlightSmall")
+    if postCastEdit.SetTextInsets then postCastEdit:SetTextInsets(6, 6, 0, 0) end
+    ApplyModernEditBoxStyle(postCastEdit)
+    postCastEdit:SetScript("OnTextChanged", function(self, userInput)
+        if userInput and currentMacro then
+            currentMacro.postCastLines = self:GetText()
+            RF:UpdatePreview()
+        end
+    end)
+    postCastEdit:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(L["UI_POSTCAST_CUSTOM"], 1, 0.82, 0)
+        if L["UI_POSTCAST_CUSTOM_DESC"] then GameTooltip:AddLine(L["UI_POSTCAST_CUSTOM_DESC"], 0.8, 0.8, 0.8, true) end
+        GameTooltip:Show()
+    end)
+    postCastEdit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    f.postCastEdit = postCastEdit
+
+    local postCastLabel = editor:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    postCastLabel:SetPoint("BOTTOMLEFT", postCastEdit, "TOPLEFT", 0, 3)
+    postCastLabel:SetText(L["UI_POSTCAST_CUSTOM"])
+    f.postCastHeader = postCastLabel
 
     -- Custom Condition Input
     local customTargetLabel = editor:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -1609,6 +1645,7 @@ function RF:CreateNewMacroConfig()
         startAttack = false,
         petAttack = false,
         preCastLines = "",
+        postCastLines = "",
         modifiers = {}
     }
 
@@ -1776,6 +1813,7 @@ function RF:LoadMacroIntoEditor(macroConfig)
     f.cbTrinket2:SetChecked(macroConfig.useTrinket2 or false)
     f.cbRacial:SetChecked(macroConfig.useRacial or false)
     f.preCastEdit:SetText(macroConfig.preCastLines or "")
+    f.postCastEdit:SetText(macroConfig.postCastLines or "")
 
     f.customTargetEdit:SetText(macroConfig.customTarget or "")
 

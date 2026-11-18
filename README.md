@@ -47,7 +47,7 @@
 ### ⚔️ Pre-Cast Utility & Burst-Optionen
 - **Kampfbefehle:** Integrierte Checkboxen für automatischen Nahkampfangriff (`/startattack`) und Begleiter-Angriff (`/petattack`).
 - **Trinkets & Volksfähigkeiten:** 1-Klick-Aktivierung für Trinket 1 (`/use 13`), Trinket 2 (`/use 14`) und Rassenfähigkeiten (`/cast Berserking`, `/cast Kochendes Blut`, etc.).
-- **Zusätzliche Befehle:** Freitextfeld für individuelle Pre-Cast Zeilen (z. B. Tränke, `/cast Innerer Fokus`, Runen).
+- **Vor & Nach Zauber (Pre-Cast & Post-Cast):** Zwei strukturierte Eingabefelder für benutzerdefinierte Befehle vor dem Zauber (`/use 13`, `/stopcasting`, `/cast Innerer Fokus`) und nach dem Zauber (z. B. Begleiterfähigkeiten ohne GCD wie `/cast Klaue`, `/cast Beißen`, `/cast !Automatischer Schuss`). Mehrere Befehle können per `;` oder Zeilenumbruch getrennt werden.
 
 ### ✂️ Zeichenlimit-Optimierung (Maximal 255 Zeichen)
 - **Kompakte Syntax-Engine:** Redundante Bedingungen (wie doppelte Fallbacks) werden eliminiert.
@@ -88,14 +88,14 @@
 | `/rf` oder `/rankforge` | Öffnet / schließt die grafische Benutzeroberfläche |
 | `/rf update` oder `/rf sync` | Erzwingt eine sofortige Überprüfung und Aktualisierung aller Makros |
 | `/rf debug` | Schaltet den Debug-Modus (automatisches Öffnen nach Reload/Login) um |
-| `/rf test` | Führt die 38 automatisierten Unit-Tests aus und öffnet das kopierbare Bericht-Fenster |
+| `/rf test` | Führt die 41 automatisierten Unit-Tests aus und öffnet das kopierbare Bericht-Fenster |
 | `/rf help` | Zeigt eine Übersicht aller verfügbaren Befehle im Chat an |
 
 ---
 
 ## 🧪 Integrierte Test-Suite (`/rf test`)
 
-RankForge verfügt über eine vollständige automatisierte Test-Suite mit **38 Unit- & Integrationstests**:
+RankForge verfügt über eine vollständige automatisierte Test-Suite mit **41 Unit- & Integrationstests**:
 - **Kopierbarer Test-Report:** Öffnet ein Dialogfenster mit <kbd>Strg</kbd>+<kbd>C</kbd> zum einfachen Kopieren von Testergebnissen.
 - **SavedVariables-Export:** Speichert Testberichte in `SavedVariables/RankForge.lua` zur externen Prüfung.
 - **Test-Isolierung:** Benutzermakros werden vor Testläufen gesichert und danach verlustfrei wiederhergestellt.

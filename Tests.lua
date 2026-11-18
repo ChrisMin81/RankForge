@@ -1304,6 +1304,67 @@ RegisterTest("Expanded Multi-Class Spells & Presets (Warrior, Mage, Rogue, Warlo
     AssertEquals(RF:ResolveSpellID("Klingensturm"), 46924, "Klingensturm resolves to 46924")
 end)
 
+RegisterTest("Custom Commands: Pre-Cast & Post-Cast lines (/cast Klaue, semicolon separation, tooltip)", function()
+    -- 1. Post-Cast single command (e.g. /cast Klaue)
+    local cfg1 = {
+        macroName = "DR_HawkClaw",
+        spellName = "Falke beschwören",
+        postCastLines = "/cast Klaue",
+        modifiers = {
+            { key = "nomod", enabled = true, mode = "relative", rankOffset = 0 }
+        }
+    }
+    local body1 = RF:GenerateMacroBody(cfg1)
+    Assert(body1:find("#showtooltip\n") ~= nil, "Tooltip must remain bare #showtooltip for dynamic rank when only post-cast is set")
+    Assert(body1:find("/cast.-Falke beschwören") ~= nil, "Must cast main spell")
+    Assert(body1:find("\n/cast Klaue") ~= nil, "Must contain /cast Klaue after the main cast")
+
+    -- Verify post-cast is strictly AFTER the main /cast line
+    local posMain = body1:find("/cast.-Falke")
+    local posPost = body1:find("/cast Klaue")
+    Assert(posPost > posMain, "/cast Klaue must appear AFTER the main /cast line")
+
+    -- 2. Multiple post-cast commands with semicolon separation & auto /cast prefix
+    local cfg2 = {
+        macroName = "DR_PetMulti",
+        spellName = "Aimed Shot",
+        postCastLines = "Klaue; /cast Beißen; !Automatischer Schuss",
+        modifiers = {
+            { key = "nomod", enabled = true, mode = "relative", rankOffset = 0 }
+        }
+    }
+    local body2 = RF:GenerateMacroBody(cfg2)
+    Assert(body2:find("\n/cast Klaue\n") ~= nil, "Auto-prefixes /cast to bare 'Klaue'")
+    Assert(body2:find("\n/cast Beißen\n") ~= nil, "Preserves '/cast Beißen'")
+    Assert(body2:find("\n/cast !Automatischer Schuss") ~= nil, "Auto-prefixes /cast to '!Automatischer Schuss'")
+
+    -- 3. Pre-Cast with semicolon separation
+    local cfg3 = {
+        macroName = "DR_PreMulti",
+        spellName = "Geringes Heilen",
+        preCastLines = "/stopcasting; /use 13",
+        postCastLines = "/cast Innerer Fokus",
+        modifiers = {
+            { key = "nomod", enabled = true, mode = "relative", rankOffset = 0 }
+        }
+    }
+    local body3 = RF:GenerateMacroBody(cfg3)
+    Assert(body3:find("#showtooltip Geringes Heilen") ~= nil, "Explicit #showtooltip Geringes Heilen when pre-cast commands exist")
+    Assert(body3:find("/stopcasting\n/use 13\n") ~= nil, "Pre-cast lines split on semicolon")
+    Assert(body3:find("\n/cast Innerer Fokus") ~= nil, "Post-cast line at end")
+
+    -- 4. Cloning preserves postCastLines
+    local clone = RF:CloneMacro(cfg2)
+    Assert(clone ~= nil, "Cloned macro must not be nil")
+    AssertEquals(clone.postCastLines, cfg2.postCastLines, "Clone must preserve postCastLines")
+
+    -- 5. UI elements check
+    if RF.MainFrame and RF.MainFrame.preCastEdit and RF.MainFrame.postCastEdit then
+        RF:LoadMacroIntoEditor(cfg1)
+        AssertEquals(RF.MainFrame.postCastEdit:GetText(), "/cast Klaue", "UI postCastEdit reflects macro config")
+    end
+end)
+
 --------------------------------------------------------------------------------
 -- Test Runner Execution
 --------------------------------------------------------------------------------

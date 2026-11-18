@@ -1835,13 +1835,28 @@ function RF:GenerateMacroBody(macroConfig)
         end
     end
     if macroConfig.preCastLines and macroConfig.preCastLines:trim() ~= "" then
-        for line in macroConfig.preCastLines:gmatch("[^\r\n]+") do
+        local text = macroConfig.preCastLines:gsub(";", "\n")
+        for line in text:gmatch("[^\r\n]+") do
             local clean = line:trim()
             if clean ~= "" then
                 if not clean:match("^/") then
                     clean = "/use " .. clean
                 end
                 table.insert(preCastLines, clean)
+            end
+        end
+    end
+
+    local postCastLines = {}
+    if macroConfig.postCastLines and macroConfig.postCastLines:trim() ~= "" then
+        local text = macroConfig.postCastLines:gsub(";", "\n")
+        for line in text:gmatch("[^\r\n]+") do
+            local clean = line:trim()
+            if clean ~= "" then
+                if not clean:match("^/") then
+                    clean = "/cast " .. clean
+                end
+                table.insert(postCastLines, clean)
             end
         end
     end
@@ -1863,6 +1878,10 @@ function RF:GenerateMacroBody(macroConfig)
     end
 
     table.insert(macroLines, "/cast " .. table.concat(castParts, ";"))
+
+    for _, line in ipairs(postCastLines) do
+        table.insert(macroLines, line)
+    end
 
     local macroBody = table.concat(macroLines, "\n")
 
@@ -2111,6 +2130,7 @@ function RF:CloneMacro(macroConfig)
         startAttack = macroConfig.startAttack or false,
         petAttack = macroConfig.petAttack or false,
         preCastLines = macroConfig.preCastLines or "",
+        postCastLines = macroConfig.postCastLines or "",
         modifiers = {}
     }
 
@@ -2205,6 +2225,7 @@ function RF:RecoverMacrosFromWoW()
             startAttack = (body:find("/startattack") ~= nil),
             petAttack = (body:find("/petattack") ~= nil),
             preCastLines = "",
+            postCastLines = "",
             modifiers = {}
         }
 

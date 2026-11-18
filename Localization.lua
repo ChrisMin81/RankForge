@@ -84,7 +84,10 @@ local STRINGS_EN = {
     ["UI_USE_TRINKET_1"] = "Trinket 1 (/use 13)",
     ["UI_USE_TRINKET_2"] = "Trinket 2 (/use 14)",
     ["UI_USE_RACIAL"] = "Racial Ability (Berserking etc.)",
-    ["UI_PRECAST_CUSTOM"] = "Extra Commands (e.g. /cast Inner Focus, /use Potion, /click Button):",
+    ["UI_PRECAST_CUSTOM"] = "Before Cast (Pre-Cast):",
+    ["UI_PRECAST_CUSTOM_DESC"] = "Commands executed BEFORE the main spell (/use 13, /stopcasting, /cast Inner Focus). Separate multiple with ';' or new line.",
+    ["UI_POSTCAST_CUSTOM"] = "After Cast (Post-Cast):",
+    ["UI_POSTCAST_CUSTOM_DESC"] = "Commands executed AFTER the main spell (e.g. /cast Claw, /cast Bite, /cast !Auto Shot). Separate multiple with ';' or new line.",
     ["UI_TARGET_CUSTOM"] = "Custom Targeting Condition:",
 
     ["UI_MODIFIERS_HEADER"] = "Keybinds, Ranks & Targeting Matrix (Change order with arrow buttons)",
@@ -255,7 +258,10 @@ local STRINGS_DE = {
     ["UI_USE_TRINKET_1"] = "Trinket 1 (/use 13)",
     ["UI_USE_TRINKET_2"] = "Trinket 2 (/use 14)",
     ["UI_USE_RACIAL"] = "Volksfähigkeit (Berserking etc.)",
-    ["UI_PRECAST_CUSTOM"] = "Zusätzliche Befehle (z. B. /cast Innerer Fokus, /use Trank, /click Button):",
+    ["UI_PRECAST_CUSTOM"] = "Vor Zauber (Pre-Cast, z. B. /stopcasting, /use 13):",
+    ["UI_PRECAST_CUSTOM_DESC"] = "Befehle VOR dem Hauptzauber (/use 13, /stopcasting, /cast Innerer Fokus). Mehrere mit ';' oder neuer Zeile trennen.",
+    ["UI_POSTCAST_CUSTOM"] = "Nach Zauber (Post-Cast, z. B. /cast Klaue, /cast Beißen):",
+    ["UI_POSTCAST_CUSTOM_DESC"] = "Befehle NACH dem Hauptzauber (z. B. Begleiterfähigkeiten wie /cast Klaue, /cast Beißen). Mehrere mit ';' oder neuer Zeile trennen.",
     ["UI_TARGET_CUSTOM"] = "Benutzerdefinierte Zielbedingung:",
 
     ["UI_MODIFIERS_HEADER"] = "Tastenbelegung, Ränge & Ziel-Matrix (Reihenfolge mit Pfeiltasten änderbar)",
