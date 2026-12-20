@@ -1449,6 +1449,28 @@ RegisterTest("Castsequence: Generation, Reset, Per-Step Ranks, Targeting, Pre/Po
         RF:ApplyEditorModeUI(seqCfg)
         AssertEquals(RF.MainFrame.seqContainer:IsShown(), false, "seqContainer must hide in downrank mode")
     end
+
+    -- SyncMacro must ALWAYS pass INV_MISC_QUESTIONMARK on EditMacro so #showtooltip dynamically swaps icons
+    seqCfg.macroMode = "castsequence"
+    local capturedEditIcon = nil
+    local origEditMacro = EditMacro
+    local origGetMacroInfo = GetMacroInfo
+    RF:SyncMacro(seqCfg, true) -- ensure macro exists
+    local idx = RF:FindMacroIndex(seqCfg.macroName)
+    Assert(idx ~= nil, "Castsequence macro must exist after SyncMacro")
+    GetMacroInfo = function(i)
+        local n, ic, b = origGetMacroInfo(i)
+        if i == idx then return n, 132177, b end -- simulate WoW returning resolved spell icon instead of ?
+        return n, ic, b
+    end
+    EditMacro = function(i, name, icon, body)
+        capturedEditIcon = icon
+        return origEditMacro(i, name, icon, body)
+    end
+    RF:SyncMacro(seqCfg, true)
+    EditMacro = origEditMacro
+    GetMacroInfo = origGetMacroInfo
+    AssertEquals(capturedEditIcon, "INV_MISC_QUESTIONMARK", "EditMacro must always receive INV_MISC_QUESTIONMARK so action bar icons swap dynamically")
 end)
 
 --------------------------------------------------------------------------------

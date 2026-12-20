@@ -2133,8 +2133,18 @@ function RF:RefreshCastsequenceUI(macroConfig)
 
         local locSpell = (step.spellName and step.spellName ~= "") and RF:GetLocalizedSpellName(step.spellName, step.spellID) or ""
         row.spellEdit:SetText(locSpell)
-        local tex = (locSpell ~= "") and RF:GetSpellTexture(step.spellID or locSpell) or "Interface\\Icons\\INV_Misc_QuestionMark"
-        row.iconSlot.icon:SetTexture(tex or "Interface\\Icons\\INV_Misc_QuestionMark")
+        local tex = "Interface\\Icons\\INV_Misc_QuestionMark"
+        if locSpell ~= "" then
+            local spInfo = RF:GetSpellRanksInfo(step.spellID or locSpell)
+            if spInfo and spInfo.spellID then
+                local t = RF:GetSpellTexture(spInfo.spellID)
+                if t then tex = t end
+            end
+            if not tex or tex == "Interface\\Icons\\INV_Misc_QuestionMark" then
+                tex = RF:GetSpellTexture(step.spellID or locSpell) or "Interface\\Icons\\INV_Misc_QuestionMark"
+            end
+        end
+        row.iconSlot.icon:SetTexture(tex)
 
         local off = tonumber(step.rankOffset) or 0
         row.offsetEdit:SetText(tostring(off))
@@ -2227,6 +2237,21 @@ function RF:RefreshCastsequenceUI(macroConfig)
     end
 
     f.seqContent:SetHeight(math.max(10, #steps * (rowHeight + spacing)))
+
+    -- Keep preview icon and left list icon synced with Step 1 in Castsequence mode
+    if steps[1] and steps[1].spellName and steps[1].spellName ~= "" then
+        local firstLoc = RF:GetLocalizedSpellName(steps[1].spellName, steps[1].spellID)
+        local spInfo = RF:GetSpellRanksInfo(steps[1].spellID or firstLoc)
+        local firstTex = (spInfo and spInfo.spellID and RF:GetSpellTexture(spInfo.spellID))
+            or RF:GetSpellTexture(steps[1].spellID or firstLoc)
+            or "Interface\\Icons\\INV_Misc_QuestionMark"
+        if f.previewIcon and f.previewIcon.icon then f.previewIcon.icon:SetTexture(firstTex) end
+        if f.dropSlot and f.dropSlot.icon then f.dropSlot.icon:SetTexture(firstTex) end
+    end
+    local b = RF:GetSelectedMacroButton()
+    if b then
+        RF:UpdateMacroListItem(b, macroConfig, selectedMacroIndex)
+    end
 end
 
 function RF:UpdateMacroListItem(btn, macroCfg, index)

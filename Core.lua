@@ -2312,8 +2312,11 @@ function RF:SyncMacro(macroConfig, silent)
     local existingIndex, existingIsAccount = RF:FindMacroIndex(macroName)
 
     if existingIndex then
-        local _, currIcon = GetMacroInfo(existingIndex)
-        local targetIcon = currIcon or icon
+        -- ALWAYS use INV_MISC_QUESTIONMARK so #showtooltip dynamically swaps icons
+        -- (for /castsequence next-spell display and [mod:...] alternative spells).
+        -- Note: GetMacroInfo() returns the currently resolved spell icon (e.g. 132177),
+        -- passing that back into EditMacro would freeze the icon statically!
+        local targetIcon = icon
 
         if existingIsAccount ~= isAccount then
             -- Storage location changed (Account <-> Character tab)! Move macro
