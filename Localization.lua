@@ -90,6 +90,16 @@ local STRINGS_EN = {
     ["UI_POSTCAST_CUSTOM_DESC"] = "Commands executed AFTER the main spell (e.g. /cast Claw, /cast Bite, /cast !Auto Shot). Separate multiple with ';' or new line.",
     ["UI_TARGET_CUSTOM"] = "Custom Targeting Condition:",
 
+    ["UI_MODE_DOWNRANK"] = "Downrank Matrix",
+    ["UI_MODE_CASTSEQUENCE"] = "Castsequence",
+    ["UI_SEQ_HEADER"] = "Castsequence Reset:",
+    ["UI_SEQ_SECONDS"] = "Sec:",
+    ["UI_SEQ_ADD_STEP"] = "+ Step",
+    ["UI_SEQ_ADD_STEP_DESC"] = "Add a new spell step to the sequence (you can also drag & drop a spell onto this button).",
+    ["UI_SEQ_TARGET_LABEL"] = "Target:",
+    ["UI_SEQ_OMIT_RANK"] = "No Rank",
+    ["UI_SEQ_EMPTY_HINT"] = "Click '+ Step' or drag spells from your spellbook here to build a Castsequence.",
+
     ["UI_MODIFIERS_HEADER"] = "Keybinds, Ranks & Targeting Matrix (Change order with arrow buttons)",
     ["UI_RESET_SORT_BTN"] = "Default Order",
     ["UI_RESET_SORT_TOOLTIP"] = "Reset modifiers to recommended priority order (dual-keys first, nomod last).",
@@ -263,6 +273,16 @@ local STRINGS_DE = {
     ["UI_POSTCAST_CUSTOM"] = "Nach Zauber (Post-Cast, z. B. /cast Klaue, /cast Beißen):",
     ["UI_POSTCAST_CUSTOM_DESC"] = "Befehle NACH dem Hauptzauber (z. B. Begleiterfähigkeiten wie /cast Klaue, /cast Beißen). Mehrere mit ';' oder neuer Zeile trennen.",
     ["UI_TARGET_CUSTOM"] = "Benutzerdefinierte Zielbedingung:",
+
+    ["UI_MODE_DOWNRANK"] = "Downrank-Matrix",
+    ["UI_MODE_CASTSEQUENCE"] = "Castsequence",
+    ["UI_SEQ_HEADER"] = "Castsequence Reset:",
+    ["UI_SEQ_SECONDS"] = "Sek:",
+    ["UI_SEQ_ADD_STEP"] = "+ Schritt",
+    ["UI_SEQ_ADD_STEP_DESC"] = "Neuen Zauber-Schritt hinzufügen (oder Zauber direkt aus dem Zauberbuch hierher ziehen).",
+    ["UI_SEQ_TARGET_LABEL"] = "Ziel:",
+    ["UI_SEQ_OMIT_RANK"] = "Ohne Rang",
+    ["UI_SEQ_EMPTY_HINT"] = "Klicke auf '+ Schritt' oder ziehe Zauber aus dem Zauberbuch hierher, um eine Castsequence zu erstellen.",
 
     ["UI_MODIFIERS_HEADER"] = "Tastenbelegung, Ränge & Ziel-Matrix (Reihenfolge mit Pfeiltasten änderbar)",
     ["UI_RESET_SORT_BTN"] = "Standard-Reihenfolge",

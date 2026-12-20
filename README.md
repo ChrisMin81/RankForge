@@ -49,6 +49,12 @@
 - **Trinkets & Volksfähigkeiten:** 1-Klick-Aktivierung für Trinket 1 (`/use 13`), Trinket 2 (`/use 14`) und Rassenfähigkeiten (`/cast Berserking`, `/cast Kochendes Blut`, etc.).
 - **Vor & Nach Zauber (Pre-Cast & Post-Cast):** Zwei strukturierte Eingabefelder für benutzerdefinierte Befehle vor dem Zauber (`/use 13`, `/stopcasting`, `/cast Innerer Fokus`) und nach dem Zauber (z. B. Begleiterfähigkeiten ohne GCD wie `/cast Klaue`, `/cast Beißen`, `/cast !Automatischer Schuss`). Mehrere Befehle können per `;` oder Zeilenumbruch getrennt werden.
 
+### 🔁 Castsequence-Modus (`/castsequence`)
+- **Direkter Modus-Umschalter:** Schalte pro Makro per Klick zwischen **Downrank-Matrix** und **Castsequence** um.
+- **Konfigurierbare Reset-Bedingungen:** Checkboxen für `target`, `combat`, `shift`, `ctrl`, `alt` sowie ein Sekunden-Timer (`reset=10/target/combat`). Nach dem letzten Zauber startet eine WoW-Castsequence automatisch wieder von vorn.
+- **Visuelle Schritt-Liste:** Füge beliebig viele Schritte per `+ Schritt`, Zauber-Picker oder Drag & Drop aus dem Zauberbuch hinzu, sortiere sie per Pfeiltasten und wähle pro Schritt den relativen Rang (`MAX`, `Max-1`, ...) oder `Ohne Rang`.
+- **Vollständig kombinierbar:** Zielbedingungen (`@mouseover`, `Ziel`, `Fokus`, `ToT`, `Selbst`, `help`/`harm`, `nodead`) sowie Pre- & Post-Cast-Befehle greifen nahtlos auch für Castsequences.
+
 ### ✂️ Zeichenlimit-Optimierung (Maximal 255 Zeichen)
 - **Kompakte Syntax-Engine:** Redundante Bedingungen (wie doppelte Fallbacks) werden eliminiert.
 - **Modifier-Kompression:** Spart bis zu **11–23 Zeichen pro Modifier-Zeile**, sodass selbst komplexe Makros mit Trinkets, Angriffs-Befehlen und 7 Rängen garantiert in die 255-Zeichen-Grenze von WoW passen.
@@ -88,14 +94,14 @@
 | `/rf` oder `/rankforge` | Öffnet / schließt die grafische Benutzeroberfläche |
 | `/rf update` oder `/rf sync` | Erzwingt eine sofortige Überprüfung und Aktualisierung aller Makros |
 | `/rf debug` | Schaltet den Debug-Modus (automatisches Öffnen nach Reload/Login) um |
-| `/rf test` | Führt die 41 automatisierten Unit-Tests aus und öffnet das kopierbare Bericht-Fenster |
+| `/rf test` | Führt die 42 automatisierten Unit-Tests aus und öffnet das kopierbare Bericht-Fenster |
 | `/rf help` | Zeigt eine Übersicht aller verfügbaren Befehle im Chat an |
 
 ---
 
 ## 🧪 Integrierte Test-Suite (`/rf test`)
 
-RankForge verfügt über eine vollständige automatisierte Test-Suite mit **41 Unit- & Integrationstests**:
+RankForge verfügt über eine vollständige automatisierte Test-Suite mit **42 Unit- & Integrationstests**:
 - **Kopierbarer Test-Report:** Öffnet ein Dialogfenster mit <kbd>Strg</kbd>+<kbd>C</kbd> zum einfachen Kopieren von Testergebnissen.
 - **SavedVariables-Export:** Speichert Testberichte in `SavedVariables/RankForge.lua` zur externen Prüfung.
 - **Test-Isolierung:** Benutzermakros werden vor Testläufen gesichert und danach verlustfrei wiederhergestellt.

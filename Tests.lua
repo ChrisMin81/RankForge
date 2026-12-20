@@ -1365,6 +1365,92 @@ RegisterTest("Custom Commands: Pre-Cast & Post-Cast lines (/cast Klaue, semicolo
     end
 end)
 
+RegisterTest("Castsequence: Generation, Reset, Per-Step Ranks, Targeting, Pre/Post-Cast, Reorder & UI", function()
+    -- Ensure knownSpells has a ranked spell for rank-offset verification
+    RF.knownSpells["SeqTestSpell"] = {
+        name = "SeqTestSpell",
+        maxRank = 5,
+        hasRanks = true,
+        rankWord = "Rank",
+        ranks = { [1]=true, [2]=true, [3]=true, [4]=true, [5]=true },
+        subtexts = { [1]="Rank 1", [2]="Rank 2", [3]="Rank 3", [4]="Rank 4", [5]="Rank 5" },
+    }
+
+    local seqCfg = {
+        macroName = "DR_SeqTest",
+        spellName = "SeqTestSpell",
+        macroMode = "castsequence",
+        startAttack = true,
+        petAttack = true,
+        postCastLines = "/cast Klaue",
+        sequenceReset = {
+            target = true,
+            combat = true,
+            shift = true,
+            ctrl = false,
+            alt = false,
+            seconds = "10",
+        },
+        sequenceTarget = {
+            targetMouseover = true,
+            targetTarget = true,
+            targetFocus = false,
+            targetToT = false,
+            targetSelfcast = false,
+            isHelp = false,
+            isHarm = true,
+            isNodead = true,
+        },
+        sequenceSteps = {
+            { spellName = "SeqTestSpell", rankOffset = 0, omitRank = false },
+            { spellName = "SeqTestSpell", rankOffset = 2, omitRank = false },
+            { spellName = "SeqTestSpell", rankOffset = 0, omitRank = true },
+        },
+    }
+
+    local body = RF:GenerateMacroBody(seqCfg)
+    Assert(body:find("^#showtooltip\n") ~= nil, "Castsequence with only /startattack + /petattack keeps bare #showtooltip for dynamic next-spell display")
+    Assert(body:find("/startattack\n/petattack\n") ~= nil, "Must include pre-cast /startattack and /petattack")
+    Assert(body:find("/castsequence %[@mouseover,harm,nodead%]%[harm,nodead%] reset=10/target/combat/shift ") ~= nil, "Must format target conditions BEFORE reset=10/target/combat/shift")
+    Assert(body:find("SeqTestSpell%(Rank 5%), SeqTestSpell%(Rank 3%), SeqTestSpell\n") ~= nil, "Must resolve per-step Max, Max-2, and omitRank cleanly")
+    Assert(body:find("\n/cast Klaue$") ~= nil, "Must append post-cast /cast Klaue after /castsequence")
+
+    -- With /use 13 pre-cast, #showtooltip must specify first spell so trinket doesn't hijack tooltip
+    seqCfg.useTrinket1 = true
+    local bodyTrinket = RF:GenerateMacroBody(seqCfg)
+    Assert(bodyTrinket:find("^#showtooltip SeqTestSpell\n") ~= nil, "Castsequence with /use 13 must set explicit #showtooltip <firstSpell>")
+    seqCfg.useTrinket1 = false
+
+    -- Reorder & Add/Remove step helpers
+    RF:AddSequenceStep(seqCfg, "Smite")
+    AssertEquals(#seqCfg.sequenceSteps, 4, "AddSequenceStep must append step")
+    RF:MoveSequenceStep(seqCfg, 4, -1)
+    AssertEquals(seqCfg.sequenceSteps[3].spellName, "Smite", "MoveSequenceStep must move step up")
+    RF:RemoveSequenceStep(seqCfg, 3)
+    AssertEquals(#seqCfg.sequenceSteps, 3, "RemoveSequenceStep must remove step")
+
+    -- Cloning preserves all Castsequence fields
+    local cloned = RF:CloneMacro(seqCfg)
+    Assert(cloned ~= nil, "Cloned castsequence must not be nil")
+    AssertEquals(cloned.macroMode, "castsequence", "Clone must preserve macroMode")
+    AssertEquals(cloned.sequenceReset.seconds, "10", "Clone must preserve sequenceReset")
+    AssertEquals(#cloned.sequenceSteps, 3, "Clone must deep-copy sequenceSteps")
+
+    -- UI mode switch verification
+    if RF.MainFrame and RF.MainFrame.seqContainer then
+        RF:LoadMacroIntoEditor(seqCfg)
+        AssertEquals(RF.MainFrame.seqContainer:IsShown(), true, "seqContainer must be shown in castsequence mode")
+        AssertEquals(RF.MainFrame.seqResetTarget:GetChecked(), true, "seqResetTarget must reflect config")
+        AssertEquals(RF.MainFrame.seqSecEdit:GetText(), "10", "seqSecEdit must reflect config")
+        AssertEquals(#RF.MainFrame.seqStepRows >= 3, true, "UI must render at least 3 step rows")
+
+        -- Switch back to downrank mode
+        seqCfg.macroMode = "downrank"
+        RF:ApplyEditorModeUI(seqCfg)
+        AssertEquals(RF.MainFrame.seqContainer:IsShown(), false, "seqContainer must hide in downrank mode")
+    end
+end)
+
 --------------------------------------------------------------------------------
 -- Test Runner Execution
 --------------------------------------------------------------------------------

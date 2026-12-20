@@ -510,6 +510,30 @@ local function CreateMainUI()
     UIDropDownMenu_Initialize(storageDropdown, StorageDropdown_Initialize)
     f.storageDropdown = storageDropdown
 
+    -- Macro Mode Toggle (Downrank Matrix vs Castsequence)
+    local modeDownrankBtn = CreateModernButton(editor, 118, 22, L["UI_MODE_DOWNRANK"] or "Downrank-Matrix", "blue", "GameFontHighlightSmall")
+    modeDownrankBtn:SetPoint("TOPRIGHT", editor, "TOPRIGHT", -142, -11)
+    modeDownrankBtn:SetScript("OnClick", function()
+        if currentMacro then
+            currentMacro.macroMode = "downrank"
+            RF:ApplyEditorModeUI(currentMacro)
+            RF:UpdatePreview()
+        end
+    end)
+    f.modeDownrankBtn = modeDownrankBtn
+
+    local modeCastseqBtn = CreateModernButton(editor, 118, 22, L["UI_MODE_CASTSEQUENCE"] or "Castsequence", "slate", "GameFontHighlightSmall")
+    modeCastseqBtn:SetPoint("LEFT", modeDownrankBtn, "RIGHT", 4, 0)
+    modeCastseqBtn:SetScript("OnClick", function()
+        if currentMacro then
+            currentMacro.macroMode = "castsequence"
+            RF:EnsureCastsequenceDefaults(currentMacro)
+            RF:ApplyEditorModeUI(currentMacro)
+            RF:UpdatePreview()
+        end
+    end)
+    f.modeCastseqBtn = modeCastseqBtn
+
     -- Base Spell Section (Drag&Drop Slot + Text Edit + Dropdown)
     local spellLabel = editor:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     spellLabel:SetPoint("TOPLEFT", editor, "TOPLEFT", 15, -48)
@@ -866,6 +890,7 @@ local function CreateMainUI()
     local gridHeader = CreateFrame("Frame", nil, editor)
     gridHeader:SetSize(755, 16)
     gridHeader:SetPoint("TOPLEFT", editor, "TOPLEFT", 15, -232)
+    f.gridHeader = gridHeader
 
     local function ToggleAllModifiersField(field, mutuallyExclude)
         if not currentMacro or not currentMacro.modifiers then return end
@@ -1380,6 +1405,173 @@ local function CreateMainUI()
     end
 
     ----------------------------------------------------------------------------
+    -- Castsequence Editor Section (Shown when macroMode == "castsequence")
+    ----------------------------------------------------------------------------
+    local seqContainer = CreateFrame("Frame", nil, editor)
+    seqContainer:SetPoint("TOPLEFT", editor, "TOPLEFT", 15, -206)
+    seqContainer:SetSize(755, 224)
+    seqContainer:Hide()
+    f.seqContainer = seqContainer
+
+    -- Row 1: Reset Conditions + Add Step Button
+    local seqHeader = seqContainer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    seqHeader:SetPoint("TOPLEFT", seqContainer, "TOPLEFT", 0, -4)
+    seqHeader:SetText(L["UI_SEQ_HEADER"] or "Castsequence Reset:")
+    f.seqHeader = seqHeader
+
+    local function CreateSeqResetCheck(labelText, x, key)
+        local cb = CreateFrame("CheckButton", nil, seqContainer, "UICheckButtonTemplate")
+        cb:SetSize(20, 20)
+        cb:SetPoint("TOPLEFT", seqContainer, "TOPLEFT", x, -2)
+        cb.text = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        cb.text:SetPoint("LEFT", cb, "RIGHT", 1, 0)
+        cb.text:SetText(labelText)
+        cb:SetScript("OnClick", function(self)
+            if currentMacro then
+                RF:EnsureCastsequenceDefaults(currentMacro)
+                currentMacro.sequenceReset[key] = self:GetChecked()
+                RF:UpdatePreview()
+            end
+        end)
+        return cb
+    end
+
+    f.seqResetTarget = CreateSeqResetCheck("target", 142, "target")
+    f.seqResetCombat = CreateSeqResetCheck("combat", 206, "combat")
+    f.seqResetShift  = CreateSeqResetCheck("shift",  276, "shift")
+    f.seqResetCtrl   = CreateSeqResetCheck("ctrl",   334, "ctrl")
+    f.seqResetAlt    = CreateSeqResetCheck("alt",    386, "alt")
+
+    local seqSecLabel = seqContainer:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    seqSecLabel:SetPoint("TOPLEFT", seqContainer, "TOPLEFT", 436, -6)
+    seqSecLabel:SetText(L["UI_SEQ_SECONDS"] or "Sek:")
+    f.seqSecLabel = seqSecLabel
+
+    local seqSecEdit = CreateFrame("EditBox", nil, seqContainer, "BackdropTemplate")
+    seqSecEdit:SetPoint("LEFT", seqSecLabel, "RIGHT", 4, 0)
+    seqSecEdit:SetSize(38, 20)
+    seqSecEdit:SetAutoFocus(false)
+    seqSecEdit:SetFontObject("GameFontHighlightSmall")
+    if seqSecEdit.SetNumeric then seqSecEdit:SetNumeric(true) end
+    if seqSecEdit.SetMaxLetters then seqSecEdit:SetMaxLetters(3) end
+    if seqSecEdit.SetTextInsets then seqSecEdit:SetTextInsets(4, 4, 0, 0) end
+    ApplyModernEditBoxStyle(seqSecEdit)
+    seqSecEdit:SetScript("OnTextChanged", function(self, userInput)
+        if userInput and currentMacro then
+            RF:EnsureCastsequenceDefaults(currentMacro)
+            currentMacro.sequenceReset.seconds = self:GetText()
+            RF:UpdatePreview()
+        end
+    end)
+    f.seqSecEdit = seqSecEdit
+
+    local addStepBtn = CreateModernButton(seqContainer, 105, 22, L["UI_SEQ_ADD_STEP"] or "+ Schritt", "blue", "GameFontHighlightSmall")
+    addStepBtn:SetPoint("TOPRIGHT", seqContainer, "TOPRIGHT", 0, -1)
+    addStepBtn:SetScript("OnClick", function()
+        if not currentMacro then return end
+        RF:EnsureCastsequenceDefaults(currentMacro)
+        local cursorSpell = RF:GetSpellFromCursor()
+        if cursorSpell then
+            RF:AddSequenceStep(currentMacro, cursorSpell)
+        else
+            RF:AddSequenceStep(currentMacro, "")
+        end
+    end)
+    addStepBtn:SetScript("OnReceiveDrag", function()
+        if not currentMacro then return end
+        local cursorSpell = RF:GetSpellFromCursor()
+        if cursorSpell then
+            RF:AddSequenceStep(currentMacro, cursorSpell)
+        end
+    end)
+    addStepBtn:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(L["UI_SEQ_ADD_STEP"] or "+ Schritt", 1, 0.82, 0)
+        if L["UI_SEQ_ADD_STEP_DESC"] then GameTooltip:AddLine(L["UI_SEQ_ADD_STEP_DESC"], 0.8, 0.8, 0.8, true) end
+        GameTooltip:Show()
+    end)
+    addStepBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    f.addStepBtn = addStepBtn
+
+    -- Row 2: Target Conditions for Castsequence
+    local seqTargetLabel = seqContainer:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    seqTargetLabel:SetPoint("TOPLEFT", seqContainer, "TOPLEFT", 0, -30)
+    seqTargetLabel:SetText(L["UI_SEQ_TARGET_LABEL"] or "Ziel:")
+    f.seqTargetLabel = seqTargetLabel
+
+    local function CreateSeqTargetCheck(labelText, x, key, onCustomToggle)
+        local cb = CreateFrame("CheckButton", nil, seqContainer, "UICheckButtonTemplate")
+        cb:SetSize(20, 20)
+        cb:SetPoint("TOPLEFT", seqContainer, "TOPLEFT", x, -26)
+        cb.text = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        cb.text:SetPoint("LEFT", cb, "RIGHT", 1, 0)
+        cb.text:SetText(labelText)
+        cb:SetScript("OnClick", function(self)
+            if currentMacro then
+                RF:EnsureCastsequenceDefaults(currentMacro)
+                local checked = self:GetChecked()
+                currentMacro.sequenceTarget[key] = checked
+                if onCustomToggle then onCustomToggle(checked) end
+                RF:UpdatePreview()
+            end
+        end)
+        return cb
+    end
+
+    f.seqCbMo     = CreateSeqTargetCheck(L["UI_GRID_MO"] or "MO", 45, "targetMouseover")
+    f.seqCbTarget = CreateSeqTargetCheck(L["UI_GRID_TARGET"] or "Ziel", 98, "targetTarget")
+    f.seqCbFocus  = CreateSeqTargetCheck(L["UI_GRID_FOCUS"] or "Fokus", 156, "targetFocus")
+    f.seqCbToT    = CreateSeqTargetCheck(L["UI_GRID_TOT"] or "ToT", 224, "targetToT")
+    f.seqCbSelf   = CreateSeqTargetCheck(L["UI_GRID_SELF"] or "Selbst", 280, "targetSelfcast")
+    f.seqCbHelp   = CreateSeqTargetCheck("help", 358, "isHelp", function(checked)
+        if checked and currentMacro and currentMacro.sequenceTarget then
+            currentMacro.sequenceTarget.isHarm = false
+            if f.seqCbHarm then f.seqCbHarm:SetChecked(false) end
+        end
+    end)
+    f.seqCbHarm   = CreateSeqTargetCheck("harm", 418, "isHarm", function(checked)
+        if checked and currentMacro and currentMacro.sequenceTarget then
+            currentMacro.sequenceTarget.isHelp = false
+            currentMacro.sequenceTarget.targetSelfcast = false
+            if f.seqCbHelp then f.seqCbHelp:SetChecked(false) end
+            if f.seqCbSelf then f.seqCbSelf:SetChecked(false) end
+        end
+    end)
+    f.seqCbNodead = CreateSeqTargetCheck("nodead", 482, "isNodead")
+
+    -- Scrollable Steps List Container
+    local seqListFrame = CreateFrame("Frame", nil, seqContainer, "BackdropTemplate")
+    seqListFrame:SetPoint("TOPLEFT", seqContainer, "TOPLEFT", 0, -52)
+    seqListFrame:SetPoint("BOTTOMRIGHT", seqContainer, "BOTTOMRIGHT", 0, 0)
+    ApplyModernCardStyle(seqListFrame, { 0.04, 0.05, 0.08, 0.75 }, { 0.14, 0.18, 0.25, 0.70 })
+    seqListFrame:EnableMouse(true)
+    seqListFrame:SetScript("OnReceiveDrag", function()
+        if currentMacro then
+            local cursorSpell = RF:GetSpellFromCursor()
+            if cursorSpell then
+                RF:AddSequenceStep(currentMacro, cursorSpell)
+            end
+        end
+    end)
+    f.seqListFrame = seqListFrame
+
+    local seqScroll = CreateFrame("ScrollFrame", "RankForgeSeqScrollFrame", seqListFrame, "UIPanelScrollFrameTemplate")
+    seqScroll:SetPoint("TOPLEFT", seqListFrame, "TOPLEFT", 4, -4)
+    seqScroll:SetPoint("BOTTOMRIGHT", seqListFrame, "BOTTOMRIGHT", -24, 4)
+    f.seqScroll = seqScroll
+
+    local seqContent = CreateFrame("Frame", nil, seqScroll)
+    seqContent:SetSize(725, 10)
+    seqScroll:SetScrollChild(seqContent)
+    f.seqContent = seqContent
+    f.seqStepRows = {}
+
+    local seqEmptyHint = seqListFrame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    seqEmptyHint:SetPoint("CENTER", seqListFrame, "CENTER", -8, 0)
+    seqEmptyHint:SetText(L["UI_SEQ_EMPTY_HINT"] or "Klicke auf '+ Schritt' oder ziehe Zauber aus dem Zauberbuch hierher, um eine Castsequence zu erstellen.")
+    f.seqEmptyHint = seqEmptyHint
+
+    ----------------------------------------------------------------------------
     -- Bottom Area: Preview & Action Bar Drag
     ----------------------------------------------------------------------------
     local previewHeader = editor:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -1646,6 +1838,7 @@ function RF:CreateNewMacroConfig()
         petAttack = false,
         preCastLines = "",
         postCastLines = "",
+        macroMode = "downrank",
         modifiers = {}
     }
 
@@ -1735,6 +1928,307 @@ function RF:LoadModifiersIntoUI(macroConfig)
     end
 end
 
+function RF:AddSequenceStep(macroConfig, spellName)
+    if not macroConfig then return end
+    RF:EnsureCastsequenceDefaults(macroConfig)
+    local cleanName = (spellName or ""):trim()
+    local sID = (cleanName ~= "") and RF:ResolveSpellID(cleanName) or nil
+    table.insert(macroConfig.sequenceSteps, {
+        spellName = cleanName,
+        spellID = sID,
+        rankOffset = 0,
+        omitRank = (macroConfig.omitRank == true),
+    })
+    -- If macro has no base spellName yet, mirror Step 1 so icon/class filter work seamlessly
+    if cleanName ~= "" and (not macroConfig.spellName or macroConfig.spellName == "") then
+        macroConfig.spellName = cleanName
+        macroConfig.spellID = sID
+        RF:AutoConfigureSpellType(macroConfig, cleanName)
+    end
+    RF:RefreshCastsequenceUI(macroConfig)
+    RF:UpdatePreview()
+end
+
+function RF:RemoveSequenceStep(macroConfig, idx)
+    if not macroConfig or not macroConfig.sequenceSteps then return end
+    if idx >= 1 and idx <= #macroConfig.sequenceSteps then
+        table.remove(macroConfig.sequenceSteps, idx)
+        RF:RefreshCastsequenceUI(macroConfig)
+        RF:UpdatePreview()
+    end
+end
+
+function RF:MoveSequenceStep(macroConfig, idx, delta)
+    if not macroConfig or not macroConfig.sequenceSteps then return end
+    local steps = macroConfig.sequenceSteps
+    local target = idx + delta
+    if target < 1 or target > #steps then return end
+    steps[idx], steps[target] = steps[target], steps[idx]
+    RF:RefreshCastsequenceUI(macroConfig)
+    RF:UpdatePreview()
+end
+
+function RF:ApplyEditorModeUI(macroConfig)
+    if not RF.MainFrame or not macroConfig then return end
+    local f = RF.MainFrame
+    local isSeq = (macroConfig.macroMode == "castsequence")
+
+    if f.modeDownrankBtn then
+        ApplyModernButtonStyle(f.modeDownrankBtn, isSeq and "slate" or "blue", "GameFontHighlightSmall")
+    end
+    if f.modeCastseqBtn then
+        ApplyModernButtonStyle(f.modeCastseqBtn, isSeq and "blue" or "slate", "GameFontHighlightSmall")
+    end
+
+    if isSeq then
+        if f.modifiersHeader then f.modifiersHeader:Hide() end
+        if f.resetSortBtn then f.resetSortBtn:Hide() end
+        if f.gridHeader then f.gridHeader:Hide() end
+        if f.modRows then
+            for _, r in ipairs(f.modRows) do r:Hide() end
+        end
+        if f.seqContainer then f.seqContainer:Show() end
+        RF:RefreshCastsequenceUI(macroConfig)
+    else
+        if f.seqContainer then f.seqContainer:Hide() end
+        if f.modifiersHeader then f.modifiersHeader:Show() end
+        if f.resetSortBtn then f.resetSortBtn:Show() end
+        if f.gridHeader then f.gridHeader:Show() end
+        RF:LoadModifiersIntoUI(macroConfig)
+    end
+end
+
+function RF:RefreshCastsequenceUI(macroConfig)
+    if not RF.MainFrame or not macroConfig then return end
+    local f = RF.MainFrame
+    if not f.seqContainer then return end
+    RF:EnsureCastsequenceDefaults(macroConfig)
+
+    -- Reset checkboxes
+    local sr = macroConfig.sequenceReset
+    if f.seqResetTarget then f.seqResetTarget:SetChecked(sr.target == true) end
+    if f.seqResetCombat then f.seqResetCombat:SetChecked(sr.combat == true) end
+    if f.seqResetShift  then f.seqResetShift:SetChecked(sr.shift == true) end
+    if f.seqResetCtrl   then f.seqResetCtrl:SetChecked(sr.ctrl == true) end
+    if f.seqResetAlt    then f.seqResetAlt:SetChecked(sr.alt == true) end
+    if f.seqSecEdit     then f.seqSecEdit:SetText(tostring(sr.seconds or "")) end
+
+    -- Target checkboxes
+    local st = macroConfig.sequenceTarget
+    if f.seqCbMo     then f.seqCbMo:SetChecked(st.targetMouseover == true) end
+    if f.seqCbTarget then f.seqCbTarget:SetChecked(st.targetTarget ~= false) end
+    if f.seqCbFocus  then f.seqCbFocus:SetChecked(st.targetFocus == true) end
+    if f.seqCbToT    then f.seqCbToT:SetChecked(st.targetToT == true) end
+    if f.seqCbSelf   then f.seqCbSelf:SetChecked(st.targetSelfcast == true) end
+    if f.seqCbHelp   then f.seqCbHelp:SetChecked(st.isHelp == true) end
+    if f.seqCbHarm   then f.seqCbHarm:SetChecked(st.isHarm == true) end
+    if f.seqCbNodead then f.seqCbNodead:SetChecked(st.isNodead ~= false) end
+
+    -- Step rows
+    local steps = macroConfig.sequenceSteps or {}
+    if f.seqEmptyHint then
+        if #steps == 0 then f.seqEmptyHint:Show() else f.seqEmptyHint:Hide() end
+    end
+
+    -- Hide existing pooled rows
+    for _, row in ipairs(f.seqStepRows) do
+        row:Hide()
+    end
+
+    local rowHeight = 26
+    local spacing = 2
+    for idx, step in ipairs(steps) do
+        local row = f.seqStepRows[idx]
+        if not row then
+            row = CreateFrame("Frame", nil, f.seqContent, "BackdropTemplate")
+            row:SetSize(718, rowHeight)
+            row:SetBackdrop(BACKDROP_FRAME)
+            local isEven = (idx % 2 == 0)
+            local rowBg = isEven and { 0.05, 0.06, 0.10, 0.65 } or { 0.08, 0.10, 0.15, 0.65 }
+            if row.SetBackdropColor then row:SetBackdropColor(rowBg[1], rowBg[2], rowBg[3], rowBg[4]) end
+            if row.SetBackdropBorderColor then row:SetBackdropBorderColor(0.14, 0.18, 0.26, 0.45) end
+
+            local numText = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+            numText:SetPoint("LEFT", row, "LEFT", 6, 0)
+            numText:SetWidth(22)
+            row.numText = numText
+
+            local upBtn = CreateFrame("Button", nil, row, "UIPanelScrollUpButtonTemplate")
+            upBtn:SetSize(16, 16)
+            upBtn:SetPoint("LEFT", numText, "RIGHT", 2, 0)
+            row.upBtn = upBtn
+
+            local downBtn = CreateFrame("Button", nil, row, "UIPanelScrollDownButtonTemplate")
+            downBtn:SetSize(16, 16)
+            downBtn:SetPoint("LEFT", upBtn, "RIGHT", 2, 0)
+            row.downBtn = downBtn
+
+            local iconSlot = CreateFrame("Button", nil, row, "BackdropTemplate")
+            iconSlot:SetSize(20, 20)
+            iconSlot:SetPoint("LEFT", downBtn, "RIGHT", 6, 0)
+            iconSlot:SetBackdrop(BACKDROP_FRAME)
+            if iconSlot.SetBackdropColor then iconSlot:SetBackdropColor(0.06, 0.08, 0.12, 0.95) end
+            if iconSlot.SetBackdropBorderColor then iconSlot:SetBackdropBorderColor(0.25, 0.35, 0.50, 0.80) end
+            local iconTex = iconSlot:CreateTexture(nil, "ARTWORK")
+            iconTex:SetPoint("TOPLEFT", iconSlot, "TOPLEFT", 1, -1)
+            iconTex:SetPoint("BOTTOMRIGHT", iconSlot, "BOTTOMRIGHT", -1, 1)
+            iconTex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            iconSlot.icon = iconTex
+            row.iconSlot = iconSlot
+
+            local spellEdit = CreateFrame("EditBox", nil, row, "BackdropTemplate")
+            spellEdit:SetPoint("LEFT", iconSlot, "RIGHT", 6, 0)
+            spellEdit:SetSize(235, 20)
+            spellEdit:SetAutoFocus(false)
+            spellEdit:SetFontObject("GameFontHighlightSmall")
+            if spellEdit.SetTextInsets then spellEdit:SetTextInsets(5, 5, 0, 0) end
+            ApplyModernEditBoxStyle(spellEdit)
+            row.spellEdit = spellEdit
+
+            local pickerBtn = CreateModernButton(row, 24, 20, "...", "slate", "GameFontHighlightSmall")
+            pickerBtn:SetPoint("LEFT", spellEdit, "RIGHT", 4, 0)
+            row.pickerBtn = pickerBtn
+
+            local rankLbl = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            rankLbl:SetPoint("LEFT", pickerBtn, "RIGHT", 10, 0)
+            rankLbl:SetText((L["UI_GRID_RANK"] or "Rang") .. " -")
+            row.rankLbl = rankLbl
+
+            local offsetEdit = CreateFrame("EditBox", nil, row, "BackdropTemplate")
+            offsetEdit:SetPoint("LEFT", rankLbl, "RIGHT", 3, 0)
+            offsetEdit:SetSize(26, 20)
+            offsetEdit:SetAutoFocus(false)
+            offsetEdit:SetFontObject("GameFontHighlightSmall")
+            if offsetEdit.SetNumeric then offsetEdit:SetNumeric(true) end
+            if offsetEdit.SetMaxLetters then offsetEdit:SetMaxLetters(2) end
+            if offsetEdit.SetTextInsets then offsetEdit:SetTextInsets(4, 4, 0, 0) end
+            ApplyModernEditBoxStyle(offsetEdit)
+            row.offsetEdit = offsetEdit
+
+            local rankDesc = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+            rankDesc:SetPoint("LEFT", offsetEdit, "RIGHT", 4, 0)
+            rankDesc:SetWidth(42)
+            row.rankDesc = rankDesc
+
+            local cbOmit = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+            cbOmit:SetSize(20, 20)
+            cbOmit:SetPoint("LEFT", rankDesc, "RIGHT", 4, 0)
+            cbOmit.text = cbOmit:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            cbOmit.text:SetPoint("LEFT", cbOmit, "RIGHT", 1, 0)
+            cbOmit.text:SetText(L["UI_SEQ_OMIT_RANK"] or "Ohne Rang")
+            row.cbOmit = cbOmit
+
+            local delBtn = CreateModernButton(row, 22, 20, "X", "red", "GameFontHighlightSmall")
+            delBtn:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+            row.delBtn = delBtn
+
+            f.seqStepRows[idx] = row
+        end
+
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", f.seqContent, "TOPLEFT", 2, -((idx - 1) * (rowHeight + spacing)))
+        row:Show()
+
+        row.numText:SetText("#" .. idx)
+
+        local locSpell = (step.spellName and step.spellName ~= "") and RF:GetLocalizedSpellName(step.spellName, step.spellID) or ""
+        row.spellEdit:SetText(locSpell)
+        local tex = (locSpell ~= "") and RF:GetSpellTexture(step.spellID or locSpell) or "Interface\\Icons\\INV_Misc_QuestionMark"
+        row.iconSlot.icon:SetTexture(tex or "Interface\\Icons\\INV_Misc_QuestionMark")
+
+        local off = tonumber(step.rankOffset) or 0
+        row.offsetEdit:SetText(tostring(off))
+        row.cbOmit:SetChecked(step.omitRank == true)
+
+        local function UpdateStepRankUI()
+            local o = tonumber(step.rankOffset) or 0
+            if step.omitRank or macroConfig.omitRank then
+                row.rankDesc:SetText("|cff888888(ohne)|r")
+                if row.offsetEdit.SetAlpha then row.offsetEdit:SetAlpha(0.35) end
+            else
+                if row.offsetEdit.SetAlpha then row.offsetEdit:SetAlpha(1.0) end
+                row.rankDesc:SetText(o == 0 and "|cff22c55eMAX|r" or string.format("|cffffd200(-%d)|r", o))
+            end
+        end
+        UpdateStepRankUI()
+
+        local function ApplySpellToStep(chosenSpell)
+            if not chosenSpell or chosenSpell == "" then return end
+            step.spellName = chosenSpell
+            step.spellID = RF:ResolveSpellID(chosenSpell)
+            if idx == 1 and (not macroConfig.spellName or macroConfig.spellName == "") then
+                macroConfig.spellName = chosenSpell
+                macroConfig.spellID = step.spellID
+                RF:AutoConfigureSpellType(macroConfig, chosenSpell)
+            end
+            RF:RefreshCastsequenceUI(macroConfig)
+            RF:UpdatePreview()
+        end
+
+        row.upBtn:SetScript("OnClick", function()
+            RF:MoveSequenceStep(macroConfig, idx, -1)
+        end)
+        row.downBtn:SetScript("OnClick", function()
+            RF:MoveSequenceStep(macroConfig, idx, 1)
+        end)
+        row.iconSlot:SetScript("OnReceiveDrag", function()
+            local sp = RF:GetSpellFromCursor()
+            if sp then ApplySpellToStep(sp) end
+        end)
+        row.iconSlot:SetScript("OnClick", function()
+            local sp = RF:GetSpellFromCursor()
+            if sp then
+                ApplySpellToStep(sp)
+            else
+                RF:OpenSpellPicker(row.spellEdit, ApplySpellToStep)
+            end
+        end)
+        row.spellEdit:SetScript("OnReceiveDrag", function(self)
+            local sp = RF:GetSpellFromCursor()
+            if sp then
+                ApplySpellToStep(sp)
+                self:ClearFocus()
+            end
+        end)
+        row.spellEdit:SetScript("OnTextChanged", function(self, userInput)
+            if userInput then
+                local txt = self:GetText():trim()
+                step.spellName = txt
+                step.spellID = (txt ~= "") and RF:ResolveSpellID(txt) or nil
+                local t = (txt ~= "") and RF:GetSpellTexture(step.spellID or txt) or "Interface\\Icons\\INV_Misc_QuestionMark"
+                row.iconSlot.icon:SetTexture(t or "Interface\\Icons\\INV_Misc_QuestionMark")
+                RF:UpdatePreview()
+            end
+        end)
+        row.spellEdit:SetScript("OnEnterPressed", function(self)
+            self:ClearFocus()
+        end)
+        row.spellEdit:SetScript("OnEscapePressed", function(self)
+            self:ClearFocus()
+        end)
+        row.pickerBtn:SetScript("OnClick", function()
+            RF:OpenSpellPicker(row.spellEdit, ApplySpellToStep)
+        end)
+        row.offsetEdit:SetScript("OnTextChanged", function(self, userInput)
+            if userInput then
+                step.rankOffset = tonumber(self:GetText()) or 0
+                UpdateStepRankUI()
+                RF:UpdatePreview()
+            end
+        end)
+        row.cbOmit:SetScript("OnClick", function(self)
+            step.omitRank = self:GetChecked()
+            UpdateStepRankUI()
+            RF:UpdatePreview()
+        end)
+        row.delBtn:SetScript("OnClick", function()
+            RF:RemoveSequenceStep(macroConfig, idx)
+        end)
+    end
+
+    f.seqContent:SetHeight(math.max(10, #steps * (rowHeight + spacing)))
+end
+
 function RF:UpdateMacroListItem(btn, macroCfg, index)
     if not btn or not macroCfg then return end
     btn.macroConfig = macroCfg
@@ -1750,13 +2244,27 @@ function RF:UpdateMacroListItem(btn, macroCfg, index)
         btn:SetText(mName)
     end
 
-    local sName, sID = RF:GetLocalizedSpellName(macroCfg.spellName, macroCfg.spellID)
-    if sID and not macroCfg.spellID then
+    local effectiveSpell = macroCfg.spellName
+    local effectiveSpellID = macroCfg.spellID
+    if (not effectiveSpell or effectiveSpell == "") and macroCfg.macroMode == "castsequence" and macroCfg.sequenceSteps and macroCfg.sequenceSteps[1] then
+        effectiveSpell = macroCfg.sequenceSteps[1].spellName
+        effectiveSpellID = macroCfg.sequenceSteps[1].spellID
+    end
+
+    local sName, sID = RF:GetLocalizedSpellName(effectiveSpell, effectiveSpellID)
+    if sID and not macroCfg.spellID and effectiveSpell == macroCfg.spellName then
         macroCfg.spellID = sID
     end
 
     if btn.subText then
-        if sName and sName ~= "" then
+        if macroCfg.macroMode == "castsequence" then
+            local count = (macroCfg.sequenceSteps and #macroCfg.sequenceSteps) or 0
+            local label = (sName and sName ~= "") and ("Seq (" .. count .. "): " .. sName) or ("Castsequence (" .. count .. ")")
+            btn.subText:SetText(label)
+            if btn.subText.SetTextColor then
+                btn.subText:SetTextColor(0.55, 0.88, 0.72)
+            end
+        elseif sName and sName ~= "" then
             btn.subText:SetText(sName)
             if btn.subText.SetTextColor then
                 btn.subText:SetTextColor(0.65, 0.78, 0.95)
@@ -1771,12 +2279,12 @@ function RF:UpdateMacroListItem(btn, macroCfg, index)
 
     local tex = nil
     if sName and sName ~= "" then
-        local spellInfo = RF:GetSpellRanksInfo(macroCfg.spellID or sName)
+        local spellInfo = RF:GetSpellRanksInfo(effectiveSpellID or sName)
         if spellInfo and spellInfo.spellID then
             tex = RF:GetSpellTexture(spellInfo.spellID)
         end
         if not tex or tex == "Interface\\Icons\\INV_Misc_QuestionMark" then
-            tex = RF:GetSpellTexture(macroCfg.spellID or sName)
+            tex = RF:GetSpellTexture(effectiveSpellID or sName)
         end
     end
     if btn.icon then
@@ -1835,7 +2343,7 @@ function RF:LoadMacroIntoEditor(macroConfig)
         RF:UpdateMacroListItem(b, macroConfig, selectedMacroIndex)
     end
 
-    RF:LoadModifiersIntoUI(macroConfig)
+    RF:ApplyEditorModeUI(macroConfig)
     RF:UpdatePreview()
 end
 
@@ -1877,7 +2385,15 @@ function RF:RefreshUILabels()
     if f.cbTrinket2 and f.cbTrinket2.text then f.cbTrinket2.text:SetText(L["UI_USE_TRINKET_2"]) end
     if f.cbRacial and f.cbRacial.text then f.cbRacial.text:SetText(L["UI_USE_RACIAL"]) end
     if f.preCastHeader then f.preCastHeader:SetText(L["UI_PRECAST_CUSTOM"]) end
+    if f.postCastHeader then f.postCastHeader:SetText(L["UI_POSTCAST_CUSTOM"]) end
     if f.customTargetHeader then f.customTargetHeader:SetText(L["UI_TARGET_CUSTOM"]) end
+    if f.modeDownrankBtn then f.modeDownrankBtn:SetText(L["UI_MODE_DOWNRANK"] or "Downrank-Matrix") end
+    if f.modeCastseqBtn then f.modeCastseqBtn:SetText(L["UI_MODE_CASTSEQUENCE"] or "Castsequence") end
+    if f.seqHeader then f.seqHeader:SetText(L["UI_SEQ_HEADER"] or "Castsequence Reset:") end
+    if f.seqSecLabel then f.seqSecLabel:SetText(L["UI_SEQ_SECONDS"] or "Sek:") end
+    if f.addStepBtn then f.addStepBtn:SetText(L["UI_SEQ_ADD_STEP"] or "+ Schritt") end
+    if f.seqTargetLabel then f.seqTargetLabel:SetText(L["UI_SEQ_TARGET_LABEL"] or "Ziel:") end
+    if f.seqEmptyHint then f.seqEmptyHint:SetText(L["UI_SEQ_EMPTY_HINT"] or "") end
     if f.modifiersHeader then f.modifiersHeader:SetText(L["UI_MODIFIERS_HEADER"]) end
     if f.resetSortBtn then f.resetSortBtn:SetText(L["UI_RESET_SORT_BTN"]) end
     if f.previewHeader then f.previewHeader:SetText(L["UI_PREVIEW_HEADER"]) end

@@ -749,23 +749,39 @@ function RF:IsSpellHelpful(spellName)
 end
 
 function RF:AutoConfigureSpellType(macroConfig, spellName)
-    if not macroConfig or not macroConfig.modifiers then return end
+    if not macroConfig then return end
     local isHarm = RF:IsSpellHarmful(spellName)
     local isHelp = RF:IsSpellHelpful(spellName)
 
     if isHarm and not isHelp then
-        for _, mod in ipairs(macroConfig.modifiers) do
-            mod.isHelp = false
-            mod.isHarm = true
-            mod.targetSelfcast = false
-            mod.targetTarget = true
+        if macroConfig.modifiers then
+            for _, mod in ipairs(macroConfig.modifiers) do
+                mod.isHelp = false
+                mod.isHarm = true
+                mod.targetSelfcast = false
+                mod.targetTarget = true
+            end
+        end
+        if macroConfig.sequenceTarget then
+            macroConfig.sequenceTarget.isHelp = false
+            macroConfig.sequenceTarget.isHarm = true
+            macroConfig.sequenceTarget.targetSelfcast = false
+            macroConfig.sequenceTarget.targetTarget = true
         end
     elseif isHelp and not isHarm then
-        for _, mod in ipairs(macroConfig.modifiers) do
-            mod.isHelp = true
-            mod.isHarm = false
-            mod.targetSelfcast = true
-            mod.targetTarget = true
+        if macroConfig.modifiers then
+            for _, mod in ipairs(macroConfig.modifiers) do
+                mod.isHelp = true
+                mod.isHarm = false
+                mod.targetSelfcast = true
+                mod.targetTarget = true
+            end
+        end
+        if macroConfig.sequenceTarget then
+            macroConfig.sequenceTarget.isHelp = true
+            macroConfig.sequenceTarget.isHarm = false
+            macroConfig.sequenceTarget.targetSelfcast = true
+            macroConfig.sequenceTarget.targetTarget = true
         end
     end
 end
@@ -1274,8 +1290,11 @@ function RF:IsMacroForCurrentCharacter(macroConfig)
     if not macroConfig then return true end
     local charName, realm, charClass = RF:GetCurrentCharacterKey()
 
-    -- Extract spellName (or derive from DR_ macroName)
+    -- Extract spellName (or derive from first castsequence step / DR_ macroName)
     local spName = macroConfig.spellName
+    if (not spName or spName == "") and macroConfig.macroMode == "castsequence" and macroConfig.sequenceSteps and macroConfig.sequenceSteps[1] then
+        spName = macroConfig.sequenceSteps[1].spellName
+    end
     if (not spName or spName == "") and macroConfig.macroName then
         spName = macroConfig.macroName:gsub("^DR_", "")
     end
@@ -1547,8 +1566,315 @@ function RF:GetPlayerRacialSpell()
     return nil
 end
 
+-- Ensures Castsequence sub-tables exist with sensible defaults
+function RF:EnsureCastsequenceDefaults(macroConfig)
+    if not macroConfig then return end
+    if not macroConfig.macroMode then
+        macroConfig.macroMode = "downrank"
+    end
+    if not macroConfig.sequenceReset then
+        macroConfig.sequenceReset = {
+            target = true,
+            combat = false,
+            shift = false,
+            ctrl = false,
+            alt = false,
+            seconds = "",
+        }
+    end
+    if not macroConfig.sequenceTarget then
+        local isHarm = false
+        local isHelp = true
+        local sp = macroConfig.spellName
+        if (not sp or sp == "") and macroConfig.sequenceSteps and macroConfig.sequenceSteps[1] then
+            sp = macroConfig.sequenceSteps[1].spellName
+        end
+        if sp and sp ~= "" then
+            if RF:IsSpellHarmful(sp) and not RF:IsSpellHelpful(sp) then
+                isHarm = true
+                isHelp = false
+            end
+        end
+        macroConfig.sequenceTarget = {
+            targetMouseover = (macroConfig.targetMouseover == true),
+            targetTarget = true,
+            targetFocus = false,
+            targetToT = false,
+            targetSelfcast = isHelp,
+            isHelp = isHelp,
+            isHarm = isHarm,
+            isNodead = true,
+        }
+    end
+    if not macroConfig.sequenceSteps then
+        macroConfig.sequenceSteps = {}
+        if macroConfig.spellName and macroConfig.spellName ~= "" then
+            table.insert(macroConfig.sequenceSteps, {
+                spellName = macroConfig.spellName,
+                spellID = macroConfig.spellID,
+                rankOffset = 0,
+                omitRank = (macroConfig.omitRank == true),
+            })
+        end
+    end
+end
+
+-- Generates a /castsequence macro body with reset options, targeting, pre/post-cast and per-step rank resolution
+function RF:GenerateCastsequenceMacroBody(macroConfig)
+    RF:EnsureCastsequenceDefaults(macroConfig)
+
+    local fallbackMode = macroConfig.fallbackMode or "omit"
+    local stepStrings = {}
+    local firstResolvedSpell = nil
+
+    for _, step in ipairs(macroConfig.sequenceSteps or {}) do
+        if step and step.spellName and step.spellName:trim() ~= "" then
+            local locSpell, sID = RF:GetLocalizedSpellName(step.spellName:trim(), step.spellID)
+            if sID and not step.spellID then
+                step.spellID = sID
+            end
+            if not firstResolvedSpell then
+                firstResolvedSpell = locSpell
+            end
+
+            local spellInfo = RF:GetSpellRanksInfo(sID or locSpell)
+            local maxRank = (spellInfo and spellInfo.maxRank) or 1
+            local spellToCast = locSpell
+            local rankSubtext = nil
+
+            if step.omitRank or macroConfig.omitRank or macroConfig.noRank then
+                spellToCast = locSpell
+                rankSubtext = nil
+            elseif spellInfo and spellInfo.hasRanks then
+                local offset = tonumber(step.rankOffset) or 0
+                local targetRank = maxRank - offset
+                if targetRank >= 1 and targetRank <= maxRank then
+                    local sub = (spellInfo.subtexts and spellInfo.subtexts[targetRank]) or string.format("%s %d", spellInfo.rankWord or L["RANK_WORD"], targetRank)
+                    rankSubtext = sub
+                else
+                    if fallbackMode == "rank1" then
+                        local sub = (spellInfo.subtexts and spellInfo.subtexts[1]) or string.format("%s 1", spellInfo.rankWord or L["RANK_WORD"])
+                        rankSubtext = sub
+                    else
+                        spellToCast = nil
+                    end
+                end
+            else
+                local offset = tonumber(step.rankOffset) or 0
+                if offset ~= 0 and fallbackMode ~= "rank1" then
+                    spellToCast = nil
+                end
+            end
+
+            if spellToCast then
+                if rankSubtext and rankSubtext ~= "" then
+                    table.insert(stepStrings, string.format("%s(%s)", spellToCast, rankSubtext))
+                else
+                    table.insert(stepStrings, spellToCast)
+                end
+            end
+        end
+    end
+
+    -- Fallback if no valid steps configured yet
+    if #stepStrings == 0 then
+        local fallbackName = (macroConfig.spellName and macroConfig.spellName:trim() ~= "") and macroConfig.spellName:trim() or ""
+        if fallbackName ~= "" then
+            table.insert(stepStrings, fallbackName)
+            firstResolvedSpell = fallbackName
+        end
+    end
+
+    -- Build target condition string for /castsequence
+    local conditionBlocks = {}
+    if macroConfig.customTarget and macroConfig.customTarget:trim() ~= "" then
+        table.insert(conditionBlocks, macroConfig.customTarget:trim())
+    else
+        local st = macroConfig.sequenceTarget or {}
+        local isMo = (st.targetMouseover == true)
+        local isTarget = (st.targetTarget ~= false)
+        local isFocus = (st.targetFocus == true)
+        local isToT = (st.targetToT == true)
+        local isSelfcast = (st.targetSelfcast == true)
+        local isHelp = (st.isHelp == true)
+        local isHarm = (st.isHarm == true) and not isHelp
+        local isNodead = (st.isNodead ~= false)
+
+        local function BuildFilterSuffix()
+            local p = {}
+            if isHelp then table.insert(p, "help") elseif isHarm then table.insert(p, "harm") end
+            if isNodead then table.insert(p, "nodead") end
+            return table.concat(p, ",")
+        end
+        local filterSuffix = BuildFilterSuffix()
+
+        local function BuildUnitClause(unitStr)
+            if filterSuffix ~= "" then
+                return string.format("[%s,%s]", unitStr, filterSuffix)
+            else
+                return string.format("[%s]", unitStr)
+            end
+        end
+
+        local hasUnitTarget = false
+        if isMo then
+            table.insert(conditionBlocks, BuildUnitClause("@mouseover"))
+            hasUnitTarget = true
+        end
+        if isFocus then
+            table.insert(conditionBlocks, BuildUnitClause("@focus"))
+            hasUnitTarget = true
+        end
+        if isToT then
+            table.insert(conditionBlocks, BuildUnitClause("@targettarget"))
+            hasUnitTarget = true
+        end
+        if isTarget then
+            if isSelfcast then
+                if filterSuffix ~= "" then
+                    table.insert(conditionBlocks, "[" .. filterSuffix .. "]")
+                else
+                    table.insert(conditionBlocks, "[]")
+                end
+                table.insert(conditionBlocks, "[@player]")
+            else
+                if hasUnitTarget then
+                    if filterSuffix ~= "" then
+                        table.insert(conditionBlocks, "[" .. filterSuffix .. "]")
+                    else
+                        table.insert(conditionBlocks, "[]")
+                    end
+                elseif filterSuffix ~= "" then
+                    table.insert(conditionBlocks, "[" .. filterSuffix .. "]")
+                end
+            end
+        elseif isSelfcast then
+            table.insert(conditionBlocks, "[@player]")
+        elseif hasUnitTarget then
+            table.insert(conditionBlocks, "[]")
+        end
+    end
+    local condStr = table.concat(conditionBlocks, "")
+
+    -- Build reset=... clause
+    local resetTokens = {}
+    local sr = macroConfig.sequenceReset or {}
+    local secNum = tonumber(sr.seconds)
+    if secNum and secNum > 0 then
+        table.insert(resetTokens, tostring(math.floor(secNum)))
+    end
+    if sr.target then table.insert(resetTokens, "target") end
+    if sr.combat then table.insert(resetTokens, "combat") end
+    if sr.shift then table.insert(resetTokens, "shift") end
+    if sr.ctrl then table.insert(resetTokens, "ctrl") end
+    if sr.alt then table.insert(resetTokens, "alt") end
+
+    local resetStr = (#resetTokens > 0) and ("reset=" .. table.concat(resetTokens, "/")) or ""
+
+    -- Pre-cast lines
+    local preCastLines = {}
+    local hasTooltipHijackPreCast = false
+    if macroConfig.startAttack then
+        table.insert(preCastLines, "/startattack")
+    end
+    if macroConfig.petAttack then
+        table.insert(preCastLines, "/petattack")
+    end
+    if macroConfig.useTrinket1 then
+        table.insert(preCastLines, "/use 13")
+        hasTooltipHijackPreCast = true
+    end
+    if macroConfig.useTrinket2 then
+        table.insert(preCastLines, "/use 14")
+        hasTooltipHijackPreCast = true
+    end
+    if macroConfig.useRacial then
+        local racial = RF:GetPlayerRacialSpell()
+        if racial then
+            table.insert(preCastLines, "/cast " .. racial)
+            hasTooltipHijackPreCast = true
+        end
+    end
+    if macroConfig.preCastLines and macroConfig.preCastLines:trim() ~= "" then
+        local text = macroConfig.preCastLines:gsub(";", "\n")
+        for line in text:gmatch("[^\r\n]+") do
+            local clean = line:trim()
+            if clean ~= "" then
+                if not clean:match("^/") then
+                    clean = "/use " .. clean
+                end
+                if clean:match("^/[uU][sS][eE]") or clean:match("^/[cC][aA][sS][tT]") then
+                    hasTooltipHijackPreCast = true
+                end
+                table.insert(preCastLines, clean)
+            end
+        end
+    end
+
+    -- Post-cast lines
+    local postCastLines = {}
+    if macroConfig.postCastLines and macroConfig.postCastLines:trim() ~= "" then
+        local text = macroConfig.postCastLines:gsub(";", "\n")
+        for line in text:gmatch("[^\r\n]+") do
+            local clean = line:trim()
+            if clean ~= "" then
+                if not clean:match("^/") then
+                    clean = "/cast " .. clean
+                end
+                table.insert(postCastLines, clean)
+            end
+        end
+    end
+
+    -- For /castsequence, bare #showtooltip dynamically shows the NEXT spell in the sequence.
+    -- Only specify an explicit spell if a /use or /cast pre-cast line would hijack the tooltip.
+    local tooltipHeader = "#showtooltip"
+    if hasTooltipHijackPreCast and firstResolvedSpell and firstResolvedSpell ~= "" then
+        tooltipHeader = "#showtooltip " .. firstResolvedSpell
+    end
+
+    local macroLines = { tooltipHeader }
+    for _, line in ipairs(preCastLines) do
+        table.insert(macroLines, line)
+    end
+
+    local seqParts = {}
+    if condStr ~= "" then table.insert(seqParts, condStr) end
+    if resetStr ~= "" then table.insert(seqParts, resetStr) end
+    if #stepStrings > 0 then table.insert(seqParts, table.concat(stepStrings, ", ")) end
+
+    local seqLine = "/castsequence"
+    if #seqParts > 0 then
+        seqLine = seqLine .. " " .. table.concat(seqParts, " ")
+    end
+    table.insert(macroLines, seqLine)
+
+    for _, line in ipairs(postCastLines) do
+        table.insert(macroLines, line)
+    end
+
+    local macroBody = table.concat(macroLines, "\n")
+
+    -- Smart 255-char optimizer for castsequences
+    if #macroBody > 255 then
+        macroBody = macroBody:gsub(", ", ",")
+    end
+    if #macroBody > 255 then
+        macroBody = macroBody:gsub(",nodead", "")
+    end
+    if #macroBody > 255 and macroBody:find("^#showtooltip .-\n") then
+        macroBody = macroBody:gsub("^#showtooltip [^\n]+", "#showtooltip")
+    end
+
+    return macroBody
+end
+
 -- Generates the macro text based on configuration and current learned spell ranks
 function RF:GenerateMacroBody(macroConfig)
+    if macroConfig and macroConfig.macroMode == "castsequence" then
+        return RF:GenerateCastsequenceMacroBody(macroConfig)
+    end
+
     if not macroConfig or not macroConfig.spellName or macroConfig.spellName == "" then
         return "#showtooltip\n/cast " .. (macroConfig and macroConfig.spellName or "")
     end
@@ -2131,6 +2457,10 @@ function RF:CloneMacro(macroConfig)
         petAttack = macroConfig.petAttack or false,
         preCastLines = macroConfig.preCastLines or "",
         postCastLines = macroConfig.postCastLines or "",
+        macroMode = macroConfig.macroMode or "downrank",
+        sequenceReset = macroConfig.sequenceReset and RF:DeepCopy(macroConfig.sequenceReset) or nil,
+        sequenceTarget = macroConfig.sequenceTarget and RF:DeepCopy(macroConfig.sequenceTarget) or nil,
+        sequenceSteps = macroConfig.sequenceSteps and RF:DeepCopy(macroConfig.sequenceSteps) or nil,
         modifiers = {}
     }
 
