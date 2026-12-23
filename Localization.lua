@@ -32,6 +32,7 @@ local STRINGS_EN = {
     ["MACRO_LIMIT_CHAR_FULL"] = "|cffff3333RankForge Warning:|r Character-specific macro slots are full (18/18)!",
     ["COMBAT_LOCKDOWN_QUEUED"] = "|cffffcc00RankForge:|r Macro update delayed in combat. Will execute after combat ends.",
     ["COMBAT_LOCKDOWN_EXECUTED"] = "|cff00ccffRankForge:|r Executed queued updates after combat (%d macros updated).",
+    ["COMBAT_LOCKDOWN_DRAG"] = "|cffffcc00RankForge:|r Macros cannot be dragged to action bars during combat.",
 
     ["UI_TITLE"] = "RankForge - Downranking Macro Forge",
     ["UI_CONFIGURED_MACROS"] = "Configured Macros",
@@ -216,6 +217,7 @@ local STRINGS_DE = {
     ["MACRO_LIMIT_CHAR_FULL"] = "|cffff3333RankForge Warnung:|r Charakterspezifische Makro-Slots sind voll (18/18)!",
     ["COMBAT_LOCKDOWN_QUEUED"] = "|cffffcc00RankForge:|r Makro-Aktualisierung im Kampf verzögert. Wird nach Kampfende ausgeführt.",
     ["COMBAT_LOCKDOWN_EXECUTED"] = "|cff00ccffRankForge:|r Warteschlange nach dem Kampf verarbeitet (%d Makros aktualisiert).",
+    ["COMBAT_LOCKDOWN_DRAG"] = "|cffffcc00RankForge:|r Makros können im Kampf nicht auf die Aktionsleiste gezogen werden.",
 
     ["UI_TITLE"] = "RankForge - Downranking Makro Schmiede",
     ["UI_CONFIGURED_MACROS"] = "Konfigurierte Makros",

@@ -1117,6 +1117,19 @@ RegisterTest("Drag & Drop: Left macro list button draggable to action bars", fun
     btn:GetScript("OnDragStart")(btn)
     Assert(pickedUp ~= nil, "PickupMacro must be called when dragging from list button")
 
+    -- Combat lockdown protection: PickupMacro must NOT be called during combat (prevents ADDON_ACTION_BLOCKED)
+    pickedUp = nil
+    local oldCombat = InCombatLockdown
+    InCombatLockdown = function() return true end
+    btn:GetScript("OnDragStart")(btn)
+    AssertEquals(pickedUp, nil, "PickupMacro must NOT be called from list button during combat lockdown")
+    if f.previewIcon and f.previewIcon:GetScript("OnDragStart") then
+        RF:LoadMacroIntoEditor(profile.macros[1])
+        f.previewIcon:GetScript("OnDragStart")(f.previewIcon)
+        AssertEquals(pickedUp, nil, "PickupMacro must NOT be called from preview icon during combat lockdown")
+    end
+    InCombatLockdown = oldCombat
+
     PickupMacro = oldPickup
     profile.macros = origMacros
     RF:UpdateUI()

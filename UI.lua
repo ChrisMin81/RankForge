@@ -1614,6 +1614,10 @@ local function CreateMainUI()
 
     -- Direct Drag to Action Bar!
     previewIcon:SetScript("OnDragStart", function(self)
+        if InCombatLockdown and InCombatLockdown() then
+            print(L["COMBAT_LOCKDOWN_DRAG"] or "|cffffcc00RankForge:|r Macros cannot be dragged during combat.")
+            return
+        end
         if currentMacro and currentMacro.macroName then
             local index = RF:FindMacroIndex(currentMacro.macroName)
             if not index then
@@ -2658,6 +2662,10 @@ function RF:UpdateUI()
         -- Enable Drag & Drop directly from the left macro list onto action bars
         btn:RegisterForDrag("LeftButton")
         btn:SetScript("OnDragStart", function(self)
+            if InCombatLockdown and InCombatLockdown() then
+                print(L["COMBAT_LOCKDOWN_DRAG"] or "|cffffcc00RankForge:|r Macros cannot be dragged during combat.")
+                return
+            end
             local cfg = self.macroConfig or macroCfg
             if cfg and cfg.macroName then
                 local index = RF:FindMacroIndex(cfg.macroName)
